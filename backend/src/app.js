@@ -14,6 +14,9 @@ app.get('/api/health', (req, res) => {
   return successResponse(res, { status: 'OK', timestamp: new Date().toISOString() }, 200, 'LimFlow V1 Backend is running');
 });
 
+// Module Routes
+app.use('/api/auth', require('./modules/auth/auth.routes'));
+
 // Handle 404
 app.use((req, res) => {
   res.status(404).json({
