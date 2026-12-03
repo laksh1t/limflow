@@ -1,0 +1,28 @@
+const express = require('express');
+const cors = require('cors');
+const errorHandler = require('./middleware/error.middleware');
+const { successResponse } = require('./utils/apiResponse');
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  return successResponse(res, { status: 'OK', timestamp: new Date().toISOString() }, 200, 'LimFlow V1 Backend is running');
+});
+
+// Handle 404
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Global Error Handler
+app.use(errorHandler);
+
+module.exports = app;
