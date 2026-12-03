@@ -22,6 +22,7 @@ app.use('/api/projects/:projectId/tasks', require('./modules/task/task.routes'))
 app.use('/api/projects/:projectId/tasks/:taskId/subtasks', require('./modules/subtask/subtask.routes'));
 app.use('/api/projects/:projectId/tasks/:taskId/comments', require('./modules/comment/comment.routes'));
 app.use('/api/projects/:projectId/sprints', require('./modules/sprint/sprint.routes'));
+app.use('/api/projects/:projectId/ai', require('./modules/ai/ai.routes'));
 
 // Handle 404
 app.use((req, res) => {
