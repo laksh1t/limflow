@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, memo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Layout, Plus, ArrowLeft, CheckSquare, MessageSquare, User, Hash, AlertCircle, Loader } from 'lucide-react';
+import { Layout, Calendar, Sparkles, Plus, ArrowLeft, CheckSquare, MessageSquare, User, Hash, AlertCircle, Loader } from 'lucide-react';
 import api from '../services/api';
 import { BoardAction } from '../constants/boardActions';
 import Navbar from '../components/Navbar';
+import SprintManager from '../components/SprintManager';
+import AIAssistant from '../components/AIAssistant';
 import TaskModal from '../components/TaskModal';
 import CreateTaskModal from '../components/CreateTaskModal';
 
@@ -81,6 +83,7 @@ function ProjectView() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  const [activeTab, setActiveTab] = useState('board');
   const [selectedTask, setSelectedTask] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -110,6 +113,7 @@ function ProjectView() {
     fetchProjectData(true);
   }, [projectId]);
 
+  // Stable callback so memoized children don't re-render.
   const handleOpenTask = useCallback((task) => {
     setSelectedTask(task);
   }, []);
@@ -118,6 +122,7 @@ function ProjectView() {
     setSelectedTask(null);
   }, []);
 
+  // Board mutation dispatcher
   const byPosition = (a, b) => a.position - b.position;
 
   const handleBoardAction = useCallback((action, payload) => {
@@ -126,6 +131,9 @@ function ProjectView() {
       case BoardAction.TASK_UPDATED: return handleTaskUpdated(payload);
       case BoardAction.TASK_MOVED: return handleTaskMoved(payload);
       case BoardAction.TASK_DELETED: return handleTaskDeleted(payload);
+      case BoardAction.TASKS_BULK_CREATED: return handleBulkCreated(payload);
+      case BoardAction.PRIORITY_UPDATED: return handlePriorityUpdated(payload);
+      case BoardAction.PROJECT_UPDATED: return handleProjectUpdated();
       default: console.warn('Unknown board action', action);
     }
   }, []);
@@ -166,10 +174,45 @@ function ProjectView() {
     })));
   };
 
+  const handleBulkCreated = ({ tasks }) => {
+    const byColumn = {};
+    for (const t of tasks) (byColumn[t.columnId] = byColumn[t.columnId] || []).push(t);
+    setColumns(prev => prev.map(col =>
+      byColumn[col.id]
+        ? { ...col, tasks: [...(col.tasks || []), ...byColumn[col.id]].sort(byPosition) }
+        : col
+    ));
+  };
+
+  const handlePriorityUpdated = ({ recommendations }) => {
+    const map = Object.fromEntries(recommendations.map(r => [r.taskId, r.recommendedPriority]));
+    setColumns(prev => prev.map(col => ({
+      ...col,
+      tasks: (col.tasks || []).map(t => map[t.id] ? { ...t, priority: map[t.id] } : t),
+    })));
+  };
+
+  const handleProjectUpdated = async () => {
+    const res = await api.get(`/projects/${projectId}`);
+    if (res.success) setProject(res.data);
+  };
+
+  const handleBriefSaved = useCallback((brief) => {
+    setProject((prev) => (prev ? { ...prev, brief } : prev));
+  }, []);
+
+  // Named callbacks for child components
   const onTaskCreated = useCallback((task) => handleBoardAction(BoardAction.TASK_CREATED, task), [handleBoardAction]);
   const onTaskUpdated = useCallback((task) => handleBoardAction(BoardAction.TASK_UPDATED, task), [handleBoardAction]);
   const onTaskMoved = useCallback((task) => handleBoardAction(BoardAction.TASK_MOVED, task), [handleBoardAction]);
   const onTaskDeleted = useCallback((taskId) => handleBoardAction(BoardAction.TASK_DELETED, { taskId }), [handleBoardAction]);
+  const onTasksCreated = useCallback((tasks) => handleBoardAction(BoardAction.TASKS_BULK_CREATED, { tasks }), [handleBoardAction]);
+  const onPrioritiesUpdated = useCallback((recs) => handleBoardAction(BoardAction.PRIORITY_UPDATED, { recommendations: recs }), [handleBoardAction]);
+  const onProjectUpdated = useCallback(() => handleBoardAction(BoardAction.PROJECT_UPDATED), [handleBoardAction]);
+
+  const onSprintChanged = useCallback((reason) => {
+    if (reason === 'COMPLETED') fetchProjectData();
+  }, []);
 
   if (initialLoading) {
     return (
@@ -237,13 +280,61 @@ function ProjectView() {
           </div>
         )}
 
-        {/* Board */}
-        <div className="board-container">
-          {columns.map((col) => (
-            <BoardColumn key={col.id} col={col} onOpenTask={handleOpenTask} />
-          ))}
+        {/* Tab Navigation */}
+        <div className="tabs">
+          <button
+            onClick={() => setActiveTab('board')}
+            className={`tab-btn ${activeTab === 'board' ? 'active' : ''}`}
+          >
+            <Layout size={16} />
+            <span>{project.workflowType === 'SCRUM' ? 'Sprint Board' : 'Kanban Board'}</span>
+          </button>
+          {project.workflowType === 'SCRUM' && (
+            <button
+              onClick={() => setActiveTab('sprints')}
+              className={`tab-btn ${activeTab === 'sprints' ? 'active' : ''}`}
+            >
+              <Calendar size={16} />
+              <span>Sprint Management</span>
+            </button>
+          )}
+          <button
+            onClick={() => setActiveTab('ai')}
+            className={`tab-btn ${activeTab === 'ai' ? 'active' : ''}`}
+          >
+            <Sparkles size={16} />
+            <span>AI Assistant</span>
+          </button>
         </div>
 
+        {/* Tab Content */}
+        {activeTab === 'board' && (
+          <div className="board-container">
+            {columns.map((col) => (
+              <BoardColumn key={col.id} col={col} onOpenTask={handleOpenTask} />
+            ))}
+          </div>
+        )}
+
+        {activeTab === 'sprints' && project.workflowType === 'SCRUM' && (
+          <SprintManager
+            projectId={projectId}
+            onSprintChange={onSprintChanged}
+          />
+        )}
+
+        {activeTab === 'ai' && (
+          <AIAssistant
+            projectId={projectId}
+            columns={columns}
+            projectBrief={project.brief}
+            projectType={project.projectType}
+            onBriefSaved={handleBriefSaved}
+            onTasksCreated={onTasksCreated}
+            onPrioritiesUpdated={onPrioritiesUpdated}
+            onProjectUpdated={onProjectUpdated}
+          />
+        )}
         {refreshing && (
           <div style={{
             position: 'fixed',
