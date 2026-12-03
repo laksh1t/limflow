@@ -16,6 +16,8 @@ app.get('/api/health', (req, res) => {
 
 // Module Routes
 app.use('/api/auth', require('./modules/auth/auth.routes'));
+app.use('/api/projects', require('./modules/project/project.routes'));
+app.use('/api/projects/:projectId/board', require('./modules/board/board.routes'));
 
 // Handle 404
 app.use((req, res) => {
