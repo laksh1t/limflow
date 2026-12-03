@@ -2,22 +2,12 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Navbar from './components/Navbar';
+import Dashboard from './pages/Dashboard';
+import ProjectView from './pages/ProjectView';
 
 function PrivateRoute({ children }) {
   const token = localStorage.getItem('token');
   return token ? children : <Navigate to="/login" replace />;
-}
-
-function AuthenticatedShell() {
-  return (
-    <div className="app-container">
-      <Navbar />
-      <div className="main-content" style={{ padding: '3rem 1.5rem' }}>
-        <h1>Welcome to LimFlow</h1>
-      </div>
-    </div>
-  );
 }
 
 function App() {
@@ -30,7 +20,15 @@ function App() {
           path="/"
           element={
             <PrivateRoute>
-              <AuthenticatedShell />
+              <Dashboard />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/project/:projectId"
+          element={
+            <PrivateRoute>
+              <ProjectView />
             </PrivateRoute>
           }
         />
