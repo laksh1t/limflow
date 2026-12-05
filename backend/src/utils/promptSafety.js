@@ -1,4 +1,4 @@
-const TAG_PATTERN = /<\s*\/?\s*(?:project_brief|approved_requirements)\s*>/gi;
+const TAG_PATTERN = /<\s*\/?\s*(?:project_brief|approved_requirements|approved_scope|existing_tasks)\s*>/gi;
 
 function sanitizePromptText(value, maxLength) {
   if (value === undefined || value === null) {

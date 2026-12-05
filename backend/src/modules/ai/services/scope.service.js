@@ -3,15 +3,11 @@ const aiRepository = require('../ai.repository');
 const buildScopePrompt = require('../prompts/scope.prompt');
 const { validateAIResponse } = require('../schemas/aiResponse.schemas');
 const AISuggestionType = require('../../../enums/AISuggestionType');
-const AISuggestionStatus = require('../../../enums/AISuggestionStatus');
+const { loadProjectContext } = require('./aiContext.service');
 
 class ScopeService {
   async generate(project, user, promptInput, brief, model = 'gemini-2.5-flash') {
-    const approvedRequirements = await aiRepository.findLatestByTypeAndStatuses(
-      project.id,
-      AISuggestionType.REQUIREMENTS,
-      [AISuggestionStatus.APPROVED, AISuggestionStatus.APPLIED]
-    );
+    const { requirements: approvedRequirements } = await loadProjectContext(project);
     const prompt = buildScopePrompt(project, brief, promptInput, approvedRequirements);
     
     let rawResponse;
@@ -40,12 +36,7 @@ class ScopeService {
 
   async apply(project, suggestion) {
     const data = JSON.parse(suggestion.response);
-    return await aiRepository.applyWithLock(suggestion.id, async (tx) => {
-      const appendedDesc = `${project.description || ''}\n\n[AI Scope Definition]: ${data.summary}\nIn-Scope: ${data.inScope.join(', ')}`.trim();
-      await tx.project.update({
-        where: { id: project.id },
-        data: { description: appendedDesc },
-      });
+    return await aiRepository.applyWithLock(suggestion.id, async () => {
       return { applied: true, details: data };
     });
   }

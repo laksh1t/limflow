@@ -6,10 +6,25 @@ const { validateAIResponse, applyTaskBreakdownSchema } = require('../schemas/aiR
 const AISuggestionType = require('../../../enums/AISuggestionType');
 const TaskStatus = require('../../../enums/TaskStatus');
 const AppError = require('../../../utils/AppError');
+const { loadProjectContext } = require('./aiContext.service');
 
 class TaskBreakdownService {
   async generate(project, user, promptInput, model = 'gemini-2.5-flash') {
-    const prompt = buildTaskBreakdownPrompt(project, promptInput);
+    const [context, existingTasks] = await Promise.all([
+      loadProjectContext(project),
+      prisma.task.findMany({
+        where: { column: { board: { projectId: project.id } } },
+        select: { title: true, status: true },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+    ]);
+
+    const prompt = buildTaskBreakdownPrompt(
+      project,
+      { ...context, tasks: existingTasks },
+      promptInput
+    );
 
     let rawResponse;
     if (process.env.MOCK_GEMINI === 'true' || process.env.NODE_ENV === 'test') {

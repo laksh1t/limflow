@@ -1,14 +1,7 @@
 const { sanitizePromptText } = require('../../../utils/promptSafety');
 
-function formatApprovedRequirements(suggestion) {
-  if (!suggestion || !suggestion.response) {
-    return 'None';
-  }
-
-  let data;
-  try {
-    data = JSON.parse(suggestion.response);
-  } catch (err) {
+function formatApprovedRequirements(data) {
+  if (!data) {
     return 'None';
   }
 

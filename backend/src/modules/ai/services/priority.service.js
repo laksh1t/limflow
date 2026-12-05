@@ -4,15 +4,32 @@ const prisma = require('../../../config/prisma');
 const buildPriorityPrompt = require('../prompts/priority.prompt');
 const { validateAIResponse } = require('../schemas/aiResponse.schemas');
 const AISuggestionType = require('../../../enums/AISuggestionType');
+const TaskStatus = require('../../../enums/TaskStatus');
+const { loadProjectContext } = require('./aiContext.service');
 
 class PriorityService {
   async generate(project, user, promptInput, model = 'gemini-2.5-flash') {
-    const tasks = await prisma.task.findMany({
-      where: { column: { board: { projectId: project.id } } },
-      select: { id: true, title: true, priority: true },
-    });
+    const [context, tasks] = await Promise.all([
+      loadProjectContext(project),
+      prisma.task.findMany({
+        where: {
+          column: { board: { projectId: project.id } },
+          status: { not: TaskStatus.DONE },
+        },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          status: true,
+          priority: true,
+          sprint: { select: { name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+    ]);
 
-    const prompt = buildPriorityPrompt(project, tasks, promptInput);
+    const prompt = buildPriorityPrompt(project, context, tasks, promptInput);
     
     let rawResponse;
     if (process.env.MOCK_GEMINI === 'true' || process.env.NODE_ENV === 'test') {
@@ -45,14 +62,14 @@ class PriorityService {
       let updatedCount = 0;
       for (const rec of data.recommendations) {
         if (rec.taskId) {
-          await tx.task.updateMany({
+          const result = await tx.task.updateMany({
             where: {
               id: rec.taskId,
               column: { board: { projectId: project.id } },
             },
             data: { priority: rec.recommendedPriority },
           });
-          updatedCount++;
+          updatedCount += result.count;
         }
       }
       return { applied: true, updatedCount, details: data };

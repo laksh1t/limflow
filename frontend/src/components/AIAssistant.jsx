@@ -650,6 +650,14 @@ function AIAssistant({ projectId, columns = [], projectBrief, projectType, onBri
             const isRejected = sug.status === 'REJECTED';
             const isApplied = sug.status === 'APPLIED';
             const isTaskBreakdown = sug.type === 'TASK_BREAKDOWN';
+            const isRequirementsOrScope = sug.type === 'REQUIREMENTS' || sug.type === 'SCOPE';
+            const approvedMessage = isRequirementsOrScope
+              ? 'Approved. Click Apply to use it when suggesting tasks and priorities.'
+              : 'Approved! Click Apply to add this to the project.';
+            const appliedMessage = isRequirementsOrScope
+              ? 'Applied. Used as context for task and priority suggestions.'
+              : 'Applied.';
+            const applyButtonLabel = isRequirementsOrScope ? 'Apply' : 'Apply to Project';
             const currentTasks = editedTasks[sug.id];
             const selectedCount = currentTasks ? currentTasks.filter((t) => t.selected).length : 0;
 
@@ -801,7 +809,7 @@ function AIAssistant({ projectId, columns = [], projectBrief, projectType, onBri
                     {isApproved && !isTaskBreakdown && (
                       <>
                         <CheckCircle2 size={16} style={{ color: '#10B981' }} />
-                        <span style={{ color: '#059669', fontWeight: 500 }}>Approved! Click Apply to add this to the project.</span>
+                        <span style={{ color: '#059669', fontWeight: 500 }}>{approvedMessage}</span>
                       </>
                     )}
                     {isApproved && isTaskBreakdown && (
@@ -823,7 +831,7 @@ function AIAssistant({ projectId, columns = [], projectBrief, projectType, onBri
                     {isApplied && (
                       <>
                         <CheckCircle2 size={16} style={{ color: '#10B981' }} />
-                        <span style={{ color: '#059669', fontWeight: 500 }}>Applied.</span>
+                        <span style={{ color: '#059669', fontWeight: 500 }}>{appliedMessage}</span>
                       </>
                     )}
                   </div>
@@ -859,7 +867,7 @@ function AIAssistant({ projectId, columns = [], projectBrief, projectType, onBri
                         disabled={actionLoadingId === sug.id}
                       >
                         <Zap size={15} style={{ fill: 'currentColor' }} />
-                        <span>{actionLoadingId === sug.id ? 'Applying...' : 'Apply to Project'}</span>
+                        <span>{actionLoadingId === sug.id ? 'Applying...' : applyButtonLabel}</span>
                       </button>
                     )}
                     {isApproved && isTaskBreakdown && (

@@ -34,12 +34,7 @@ class RequirementService {
 
   async apply(project, suggestion) {
     const data = JSON.parse(suggestion.response);
-    return await aiRepository.applyWithLock(suggestion.id, async (tx) => {
-      const appendedDesc = `${project.description || ''}\n\n[AI Requirements Summary]: ${data.summary}\nFunctional: ${data.functionalRequirements.join(', ')}`.trim();
-      await tx.project.update({
-        where: { id: project.id },
-        data: { description: appendedDesc },
-      });
+    return await aiRepository.applyWithLock(suggestion.id, async () => {
       return { applied: true, details: data };
     });
   }
